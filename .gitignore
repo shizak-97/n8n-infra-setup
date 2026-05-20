@@ -1,0 +1,6 @@
+# Ignore local environment variables containing real passwords
+.env
+
+# Ignore any hidden OS system files
+.DS_Store
+Thumbs.db

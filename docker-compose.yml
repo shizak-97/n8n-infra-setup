@@ -1,0 +1,52 @@
+version: '3.8'
+
+# --- THE NETWORKING & STORAGE ANCHORS ---
+networks:
+  n8n_network:
+    driver: bridge
+
+volumes:
+  db_storage:
+  n8n_storage:
+
+# --- THE APPLICATIONS (SERVICES) ---
+services:
+  postgres_db:
+    image: postgres:16-alpine
+    container_name: n8n_postgres_backend
+    restart: always
+    environment:
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_DB=${DB_NAME}
+    volumes:
+      - db_storage:/var/lib/postgresql/data
+    networks:
+      - n8n_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  n8n_engine:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: n8n_workflow_engine
+    restart: always
+    ports:
+      - "5678:5678"
+    environment:
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=postgres_db
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_DATABASE=${DB_NAME}
+      - DB_POSTGRESDB_USER=${DB_USER}
+      - DB_POSTGRESDB_PASSWORD=${DB_PASSWORD}
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+    volumes:
+      - n8n_storage:/home/node/.n8n
+    networks:
+      - n8n_network
+    depends_on:
+      postgres_db:
+        condition: service_healthy
